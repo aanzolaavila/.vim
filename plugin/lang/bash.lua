@@ -11,14 +11,10 @@ local ls = require 'luasnip'
 local s, i = ls.s, ls.insert_node
 local fmt = require 'luasnip.extras.fmt'.fmt
 
-ls.add_snippets("sh", {
-	s("script", fmt([[
+ls.add_snippets("bash", {
+	s("bash", fmt([[
 	#!/usr/bin/env bash
 	set -o errexit
 	set -o nounset
-	set -o pipefail
-
-	firstargument="${{1:-somedefaultvalue}}"
-
-	echo "$firstargument]], {})),
+	set -o pipefail]], {})),
 })
