@@ -13,6 +13,10 @@
       "rev": "b3025386000bbaacb3d63565011f33e726084116",
       "src": "https://github.com/b0o/SchemaStore.nvim"
     },
+    "aw-watcher.nvim": {
+      "rev": "c9cdc2285d384f4e2717bd3734435dfc63ff6f48",
+      "src": "https://github.com/lowitea/aw-watcher.nvim"
+    },
     "calendar-vim": {
       "rev": "f2bf2846221954e6a47f6659ff330e1a823c69eb",
       "src": "https://github.com/mattn/calendar-vim"

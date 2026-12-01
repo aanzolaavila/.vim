@@ -44,6 +44,7 @@ vim.pack.add({
 	{ src = 'https://github.com/tpope/vim-fugitive' },
 	{ src = 'https://github.com/gierens/vim-rfc',                            version = 'c8c61a2' },
 	{ src = 'https://github.com/wakatime/vim-wakatime' },
+	{ src = 'https://github.com/lowitea/aw-watcher.nvim' },
 	{ src = 'https://github.com/lukas-reineke/indent-blankline.nvim' },
 	{ src = 'https://github.com/vimwiki/vimwiki' },
 	{ src = 'https://github.com/zk-org/zk-nvim' },
