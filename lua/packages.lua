@@ -46,7 +46,6 @@ vim.pack.add({
 	{ src = 'https://github.com/wakatime/vim-wakatime' },
 	{ src = 'https://github.com/lowitea/aw-watcher.nvim' },
 	{ src = 'https://github.com/lukas-reineke/indent-blankline.nvim' },
-	{ src = 'https://github.com/vimwiki/vimwiki' },
 	{ src = 'https://github.com/zk-org/zk-nvim' },
 	{ src = 'https://github.com/mattn/calendar-vim' },
 	{ src = 'https://github.com/freitass/todo.txt-vim' },

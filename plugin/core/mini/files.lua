@@ -51,6 +51,7 @@ vim.api.nvim_create_autocmd('User', {
     set_mark('c', vim.fn.stdpath('config'), 'neovim config')
     set_mark('w', vim.fn.getcwd, 'working directory')
     set_mark('z', '~/.zsh', 'zsh config')
+    set_mark('n', require('notes').dir, 'notes (zk notebook)')
     set_mark('g', '~/.local/share/chezmoi', 'general config (chezmoi)')
     set_mark('~', '~', 'home directory')
   end,

@@ -53,7 +53,7 @@ vim.api.nvim_create_autocmd("VimEnter", {
 
 		local denylist = {
 			vim.fs.normalize("~"),
-			vim.fs.normalize("~/wiki"),
+			require('notes').dir,
 		}
 
 		if read_stdin

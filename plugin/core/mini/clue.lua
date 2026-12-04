@@ -34,7 +34,10 @@ miniclue.setup({
   },
 
   clues = {
-    -- Enhance this by adding descriptions for <Leader> mapping groups
+    -- Descriptions for <Leader> mapping groups
+    { mode = 'n', keys = '<Leader>w', desc = '+notes (zk)' },
+    { mode = 'x', keys = '<Leader>w', desc = '+notes (zk)' },
+    { mode = 'n', keys = '<Leader>s', desc = '+search' },
     miniclue.gen_clues.square_brackets(),
     miniclue.gen_clues.builtin_completion(),
     miniclue.gen_clues.g(),

@@ -139,19 +139,6 @@ au("FileType", {
   end
 })
 
--- Remove eol for vimwiki files
-au("FileType", {
-  pattern = "vimwiki",
-  callback = function()
-    vim.opt_local.listchars = {
-      tab = '┊·',
-      trail = '·',
-      extends = '<',
-      precedes = '>',
-    }
-  end
-})
-
 -- START Only draw column highlight on current window
 au("WinLeave", {
   pattern = "*",

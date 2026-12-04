@@ -214,10 +214,6 @@
       "rev": "98bf9424dcf7c51c9e15870a207bf4528be7d79a",
       "src": "https://github.com/lervag/vimtex"
     },
-    "vimwiki": {
-      "rev": "72792615e739d0eb54a9c8f7e0a46a6e2407c9e8",
-      "src": "https://github.com/vimwiki/vimwiki"
-    },
     "zk-nvim": {
       "rev": "79c43e0289bef3a2e4bc599ad45e0f4b83d3b449",
       "src": "https://github.com/zk-org/zk-nvim"

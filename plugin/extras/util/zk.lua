@@ -1,200 +1,166 @@
-local opts = {
-  picker = "minipick",
-
-  lsp = {
-    -- `config` is passed to `vim.lsp.start(config)`
-    config = {
-      name = "zk",
-      cmd = { "zk", "lsp" },
-      filetypes = { "markdown" },
-    },
-
-    -- automatically attach buffers in a zk notebook that match the given filetypes
-    auto_attach = {
-      enabled = true,
-    },
-  },
-}
-
--- TODO: take location from actual configuration
-local zkdir = vim.fn.expand '$ZK_NOTEBOOK_DIR'
-
+-- Second brain: zk notebook at $ZK_NOTEBOOK_DIR (see lua/notes.lua)
+--
+-- Global (<leader>w…, work from any buffer or directory)
+--   ww  index            wd  this week's diary   wc  quick capture to diary
+--   wn  new note         wf  find notes          wg  grep notes
+--   wr  recent notes     wi  inbox (#wip)        wo  orphans
+--   wt  browse tags      v_wn new note from selected title
+--   v_wN new note from selected content           v_wm notes matching selection
+--
+-- Inside a note (buffer-local)
+--   <CR>   follow link (URLs open in the browser)   <BS>  go back
+--   <Tab> / <S-Tab>  next / previous link
+--   <localleader>n  new note + link it here     <localleader>i  insert link
+--   <localleader>b  backlinks                   <localleader>l  outgoing links
+--   K               preview linked note (LSP hover)
+local notes = require('notes')
 local zk = require('zk')
 local commands = require('zk.commands')
 
-zk.setup(opts)
+zk.setup({
+  picker = 'minipick',
+  lsp = {
+    config = {
+      name = 'zk',
+      cmd = { 'zk', 'lsp' },
+      filetypes = { 'markdown' },
+    },
+    -- attach to markdown buffers that live inside a zk notebook
+    auto_attach = { enabled = true },
+  },
+})
 
--- COMMANDS
-local function make_edit_fn(defaults, picker_options)
-  return function(options)
-    options = vim.tbl_extend("force", defaults, options or {})
-    zk.edit(options, picker_options)
+-- Always target the notebook, even when the current buffer/cwd is elsewhere
+---@param options? table
+local function in_notebook(options)
+  return vim.tbl_extend('force', { notebook_path = notes.dir }, options or {})
+end
+
+local function run(name, options)
+  return function()
+    commands.get(name)(in_notebook(options))
   end
 end
 
-commands.add("ZkOrphans", make_edit_fn({ orphan = true }, { title = "Zk Orphans" }))
-commands.add("ZkRecents", make_edit_fn({ createdAfter = "1 weeks ago" }, { title = "Zk Recents" }))
+-- COMMANDS -------------------------------------------------------------------
 
--- MAPPINGS
--- disable all vimwiki mappings
-vim.g.vimwiki_key_mappings = {
-  all_maps = 0,
-}
-local function create_autocommand(callback)
-  assert(callback)
-
-  vim.api.nvim_create_autocmd('BufEnter', {
-    pattern = zkdir .. '**/*.md',
-    callback = callback,
-  })
+local function edit_cmd(defaults, picker_options)
+  return function(options)
+    zk.edit(in_notebook(vim.tbl_extend('force', defaults, options or {})), picker_options)
+  end
 end
 
-local function create_user_command(name, command, opts)
-  assert(name and command)
-  opts = opts or {}
+commands.add('ZkOrphans', edit_cmd({ orphan = true, sort = { 'modified' } }, { title = 'Zk Orphans' }))
+commands.add('ZkRecents', edit_cmd({ modifiedAfter = '2 weeks ago', sort = { 'modified' } }, { title = 'Zk Recents' }))
+commands.add('ZkInbox', edit_cmd({ tags = { 'wip' }, sort = { 'modified' } }, { title = 'Zk Inbox (#wip)' }))
 
-  create_autocommand(function()
-    vim.api.nvim_buf_create_user_command(0, name, command, opts)
+local function new_note(extra)
+  vim.ui.input({ prompt = 'New note title: ' }, function(title)
+    if not title or vim.trim(title) == '' then
+      return
+    end
+    zk.new(in_notebook(vim.tbl_extend('force', { title = vim.trim(title) }, extra or {})))
   end)
 end
 
-local function get_monday_start(target_time)
-  assert(target_time)
-  local wday = os.date("*t", target_time).wday
-
-  -- In Lua: Sun=1, Mon=2, Tue=3, Wed=4, Thu=5, Fri=6, Sat=7
-  -- To make Mon=0, Tue=1, ..., Sun=6:
-  local days_to_subtract = (wday + 5) % 7
-
-  local monday_time = target_time - (days_to_subtract * 86400)
-  return monday_time
-end
-
-local function path_exists(path)
-  assert(path)
-  local expanded_path = vim.fn.expand(path)
-  local stat = vim.uv.fs_stat(expanded_path)
-  return stat ~= nil
-end
-
-local function filepicker_select(folder, callback, picker)
-  assert(folder and callback)
-  picker = picker or 'grep_live'
-
-  local builtin_pickers = require('mini.pick').builtin
-  local extra_pickers = require('mini.extra').pickers
-  local pickers = vim.tbl_extend('keep', builtin_pickers, extra_pickers)
-
-  local mini_picker = pickers[picker]
-  if not mini_picker then
-    vim.notify(string.format("Selected picker [%s] does not exist in mini.pick", picker), vim.log.levels.ERROR)
-    return
+vim.api.nvim_create_user_command('ZkDiary', notes.open_diary, { desc = "Open this week's diary" })
+vim.api.nvim_create_user_command('ZkCapture', function(cmd)
+  if cmd.args ~= '' then
+    notes.capture(cmd.args)
+  else
+    vim.ui.input({ prompt = 'Capture: ' }, notes.capture)
   end
+end, { nargs = '*', desc = "Append a bullet to today's diary section" })
 
-  mini_picker({
-    globs = '**/*.md',
-  }, {
-    source = {
-      cwd = folder,
-      name = "Zk Search",
-      choose = function(item)
-        assert(item)
+-- GLOBAL MAPPINGS -----------------------------------------------------------
 
-        -- 'item' looks like: "path/to/file.md:10:5:matching text"
-        -- separator is a null value
-        -- We use Lua patterns to extract the filename and line number
-        local parts    = vim.split(item, "%z")
-        local filename = parts[1]
-        local line     = tonumber(parts[2])
-        local col      = tonumber(parts[3])
-        local content  = parts[4]
+local function map(mode, lhs, rhs, desc)
+  vim.keymap.set(mode, lhs, rhs, { desc = 'Notes: ' .. desc })
+end
 
-        -- Fallback if the pattern doesn't match for some reason
-        filename       = filename or item
-        callback({
-          filename = filename,
-          line = line,
-          col = col,
-          content = content,
-        })
+map('n', '<leader>ww', function() vim.cmd.edit(vim.fn.fnameescape(notes.index)) end, 'index')
+map('n', '<leader>wd', notes.open_diary, "this week's diary")
+map('n', '<leader>w<space>w', notes.open_diary, "this week's diary")
+map('n', '<leader>wc', '<cmd>ZkCapture<cr>', 'quick capture to diary')
+map('n', '<leader>wn', new_note, 'new note')
+map('n', '<leader>wf', run('ZkNotes', { sort = { 'modified' } }), 'find notes')
+map('n', '<leader>wr', '<cmd>ZkRecents<cr>', 'recent notes')
+map('n', '<leader>wi', '<cmd>ZkInbox<cr>', 'inbox (#wip)')
+map('n', '<leader>wo', '<cmd>ZkOrphans<cr>', 'orphan notes')
+map('n', '<leader>wt', run('ZkTags', { sort = { 'note-count' } }), 'browse tags')
+map('n', '<leader>wg', function()
+  MiniPick.builtin.grep_live({}, { source = { cwd = notes.dir, name = 'Grep notes' } })
+end, 'grep notes')
+
+map('x', '<leader>wn', ":ZkNewFromTitleSelection<cr>", 'new note from selected title')
+map('x', '<leader>wN', ":ZkNewFromContentSelection<cr>", 'new note from selected content')
+map('x', '<leader>wm', ":ZkMatch<cr>", 'notes matching selection')
+
+-- NOTE BUFFER MAPPINGS -------------------------------------------------------
+
+-- Returns the link target under the cursor: [[wiki]], [text](target), or a bare URL
+---@return string?
+local function link_under_cursor()
+  local line = vim.api.nvim_get_current_line()
+  local col = vim.api.nvim_win_get_cursor(0)[2] + 1
+  local patterns = {
+    '()%[%[(.-)%]%]()',
+    '()%[[^%]]*%]%((.-)%)()',
+    '()(https?://[^%s%)>%]]+)()',
+  }
+  for _, pattern in ipairs(patterns) do
+    for s, target, e in line:gmatch(pattern) do
+      if col >= s and col < e then
+        return target
       end
-    }
-  })
-end
-
-local function go_to_file_location(filepath, line, col)
-  assert(filepath and line and col)
-  local expanded_path = vim.fn.expand(filepath)
-
-  local bufnr = vim.fn.bufadd(expanded_path)
-  vim.fn.bufload(bufnr)
-  vim.api.nvim_win_set_buf(0, bufnr)
-
-  local target_line = line or 1
-  local target_col = col or 0
-
-  pcall(vim.api.nvim_win_set_cursor, 0, { target_line, target_col })
-end
-
-vim.keymap.set('n', '<leader>ww', function()
-  vim.cmd(string.format('edit %s/index.md', zkdir))
-end, { desc = 'Zk Main page (index)' })
-
-vim.keymap.set('n', '<leader>w<space>w', function()
-  local today = os.time()
-  local first_day_of_week = get_monday_start(today)
-
-  local id = os.date('%Y-%m-%d', first_day_of_week)
-  local path = string.format('%s/diary/%s.md', zkdir, id)
-
-  if path_exists(path) then
-    vim.schedule(function()
-      vim.cmd('edit ' .. path)
-    end)
-    return
+    end
   end
+end
 
-  require('zk.api').new(path, {
-    dir = 'diary',
-    group = 'diary',
-    title = id,
-    edit = true,
-    dryRun = false,
-  })
-end, {
-  desc = 'Zk New Diary (weekly)',
-  -- buf = event.buf,
-})
+local LINK_REGEX = [=[\[\[.\{-}\]\]\|\[[^]]*\](.\{-})]=]
 
+local function follow_link()
+  local target = link_under_cursor()
+  if not target then
+    vim.cmd.normal({ args = { vim.keycode('<CR>') }, bang = true })
+  elseif target:match('^https?://') then
+    vim.ui.open(target)
+  else
+    vim.lsp.buf.definition()
+  end
+end
 
-vim.keymap.set('n', '<leader>wt', function()
-  commands.get('ZkTags')()
-end, { desc = 'Zk Tags' })
+local function new_linked_note()
+  local location = require('zk.util').get_lsp_location_from_caret()
+  new_note({ insertLinkAtLocation = location })
+end
 
-vim.keymap.set('n', '<leader>wg', function()
-  filepicker_select(zkdir, function(selection)
-    if not selection then
-      vim.notify("Nothing selected", vim.log.levels.INFO)
+vim.api.nvim_create_autocmd('FileType', {
+  group = vim.api.nvim_create_augroup('zk_notes', { clear = true }),
+  pattern = 'markdown',
+  desc = 'Second brain mappings and options for notes inside the zk notebook',
+  callback = function(event)
+    if not notes.is_note(event.buf) then
       return
     end
 
-    local filepath = string.format('%s/%s', zkdir, selection.filename)
-    local line = selection.line
-    local col = selection.col
-    vim.schedule(function()
-      go_to_file_location(filepath, line, col)
-    end)
-  end)
-end, { desc = 'Zk Grep Search' })
+    local function bmap(mode, lhs, rhs, desc)
+      vim.keymap.set(mode, lhs, rhs, { buffer = event.buf, desc = 'Notes: ' .. desc })
+    end
 
-vim.keymap.set('n', '<leader>wn', function()
-  commands.get('ZkNew')()
-end, { desc = 'Zk New' })
+    bmap('n', '<CR>', follow_link, 'follow link')
+    bmap('n', '<BS>', '<C-o>', 'go back')
+    bmap('n', '<Tab>', function() vim.fn.search(LINK_REGEX, 'W') end, 'next link')
+    bmap('n', '<S-Tab>', function() vim.fn.search(LINK_REGEX, 'bW') end, 'previous link')
 
-vim.keymap.set('v', '<leader>wn', function()
-  commands.get('ZkNewFromTitleSelection')()
-end, { desc = 'Zk New (title from visual selection)' })
+    bmap('n', '<localleader>n', new_linked_note, 'new note, linked here')
+    bmap('n', '<localleader>i', run('ZkInsertLink'), 'insert link to a note')
+    bmap('x', '<localleader>i', ':ZkInsertLinkAtSelection<cr>', 'link selection to a note')
+    bmap('n', '<localleader>b', run('ZkBacklinks'), 'backlinks')
+    bmap('n', '<localleader>l', run('ZkLinks'), 'outgoing links')
 
-vim.keymap.set('v', '<leader>wm', function()
-  commands.get('ZkMatch')()
-end, { desc = 'Zk Match' })
+    -- notes are hard-wrapped at 80 columns
+    vim.opt_local.textwidth = 80
+    vim.opt_local.spell = true
+  end,
+})
