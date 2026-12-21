@@ -101,3 +101,10 @@ vim.o.timeout = true
 vim.o.timeoutlen = 300
 
 vim.opt.path = ",**"
+
+-- Performance tuning
+vim.opt.synmaxcol = 300          -- stop highlighting past col 300 (minified files!)
+vim.opt.updatetime = 250         -- not lower; low values fire CursorHold autocmds constantly
+vim.opt.termsync = true          -- 0.10+, pairs with the tmux `sync` feature
+-- clipboard provider probing can stall startup inside tmux:
+vim.schedule(function() vim.opt.clipboard = "unnamedplus" end)

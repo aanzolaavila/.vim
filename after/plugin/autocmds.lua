@@ -167,3 +167,17 @@ au("WinEnter", {
   end
 })
 -- END
+
+-- Turn off heavy features for big files
+au("BufReadPre", {
+  callback = function(ev)
+    local ok, stat = pcall(vim.uv.fs_stat, ev.match)
+    if ok and stat and stat.size > 1024 * 1024 then -- > 1 MB
+      vim.b[ev.buf].bigfile = true
+      vim.opt_local.foldmethod = "manual"
+      vim.opt_local.spell = false
+      vim.opt_local.undofile = false
+      vim.cmd("syntax off")
+    end
+  end,
+})
