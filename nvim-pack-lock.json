@@ -10,7 +10,7 @@
       "version": "2.0.0 - 2.1.0"
     },
     "SchemaStore.nvim": {
-      "rev": "49f52cae39778aac063ed42de79e0bf19666efef",
+      "rev": "9af67c7f3b059857c51b0d663c0d6eb8182e8b94",
       "src": "https://github.com/b0o/SchemaStore.nvim"
     },
     "aw-watcher.nvim": {
@@ -46,7 +46,7 @@
       "src": "https://github.com/saadparwaiz1/cmp_luasnip"
     },
     "crates.nvim": {
-      "rev": "7039bc1d130e424232a7aa64ceddb170a154ff5b",
+      "rev": "c5c50753e2b067b0a78eb96e6b3abccd960f7b8d",
       "src": "https://github.com/Saecki/crates.nvim"
     },
     "friendly-snippets": {
@@ -54,7 +54,7 @@
       "src": "https://github.com/rafamadriz/friendly-snippets"
     },
     "gitsigns.nvim": {
-      "rev": "3a807e2df9b8cf65997d49d41842d6229b484eed",
+      "rev": "af9d944f1975414b5642cc189fb80af65f04d547",
       "src": "https://github.com/lewis6991/gitsigns.nvim"
     },
     "gopher.nvim": {
@@ -91,7 +91,7 @@
       "version": "2.3.1 - 2.4.0"
     },
     "mini.nvim": {
-      "rev": "0c217d265e70fa769ddd4f86d2d147134ed315a4",
+      "rev": "e94284c2a9f0aeda0b3f84c2f60b34b871e07ac7",
       "src": "https://github.com/nvim-mini/mini.nvim"
     },
     "neodev.nvim": {
@@ -99,11 +99,11 @@
       "src": "https://github.com/folke/neodev.nvim"
     },
     "nvim": {
-      "rev": "edefef779ab08ce1a4a404713e3012b0d202bd35",
+      "rev": "0fc09c2756ba025daca0ade5134665cadd78c5c9",
       "src": "https://github.com/catppuccin/nvim"
     },
     "nvim-autopairs": {
-      "rev": "3172f40c16563db871a58f20d205c710ad782311",
+      "rev": "f44225babc62e66ab77e4a9ab3af5223cbe518e4",
       "src": "https://github.com/windwp/nvim-autopairs"
     },
     "nvim-cmp": {
@@ -111,7 +111,7 @@
       "src": "https://github.com/hrsh7th/nvim-cmp"
     },
     "nvim-dap": {
-      "rev": "cfa2d58f4537aca6ca83e2de1a0d9f1491121264",
+      "rev": "844fb68fb8716fb85e68e133668f4f195ac7aa5f",
       "src": "https://github.com/mfussenegger/nvim-dap"
     },
     "nvim-dap-python": {
@@ -119,11 +119,11 @@
       "src": "https://github.com/mfussenegger/nvim-dap-python"
     },
     "nvim-lspconfig": {
-      "rev": "06aa01dd2fbc5ae0b0da17789c04d1a2c793e731",
+      "rev": "69e09c3172550c5c345ebdde6e57e9967733c0d9",
       "src": "https://github.com/neovim/nvim-lspconfig"
     },
     "nvim-treesitter": {
-      "rev": "5cd21b87616e532f40c0dea11ec35b42e3301d17",
+      "rev": "86aced22ca05014fedb7253581eda0f50a36ee05",
       "src": "https://github.com/nvim-treesitter/nvim-treesitter"
     },
     "nvim-treesitter-textobjects": {
@@ -131,7 +131,7 @@
       "src": "https://github.com/nvim-treesitter/nvim-treesitter-textobjects"
     },
     "nvim-web-devicons": {
-      "rev": "55ded669f2adc8bbf486a2f1a4c27e25d67f0e5e",
+      "rev": "a4ae0b8c865d28e45eb364168ec0548cc54ab82b",
       "src": "https://github.com/nvim-tree/nvim-web-devicons"
     },
     "obsidian.nvim": {
@@ -156,11 +156,11 @@
       "src": "https://github.com/quarto-dev/quarto-nvim"
     },
     "tf-docs.nvim": {
-      "rev": "67f1ac6286f178d41a3fd333b6a95d28bc552ee7",
+      "rev": "6e29a3bd4c73ce9ab6195390605561b10e19602a",
       "src": "https://github.com/mhiro2/tf-docs.nvim"
     },
     "tiny-inline-diagnostic.nvim": {
-      "rev": "6e8ced487784ddc1e2dabf58a379b3d84b333b16",
+      "rev": "02804864ff560cf99be11ba4e5a0a7ef62f8593b",
       "src": "https://github.com/rachartier/tiny-inline-diagnostic.nvim"
     },
     "todo-comments.nvim": {
@@ -176,7 +176,7 @@
       "src": "https://github.com/Wansmer/treesj"
     },
     "typst-preview.nvim": {
-      "rev": "1c2e19486397be1c580b560fc50ee36abe329c46",
+      "rev": "b231e0e318378782b210ab57aaf7d81d3b0eea12",
       "src": "https://github.com/chomosuke/typst-preview.nvim",
       "version": "1.0.0 - 2.0.0"
     },
@@ -211,7 +211,7 @@
       "src": "https://github.com/wakatime/vim-wakatime"
     },
     "vimtex": {
-      "rev": "42873e106035627818982e739faf124a660d84d8",
+      "rev": "daf575db25140aea53506dd4df4bb184d267f509",
       "src": "https://github.com/lervag/vimtex"
     },
     "vimwiki": {
@@ -219,7 +219,7 @@
       "src": "https://github.com/vimwiki/vimwiki"
     },
     "zk-nvim": {
-      "rev": "054a121d262a11f2e76a3966e14815141f0b6174",
+      "rev": "79c43e0289bef3a2e4bc599ad45e0f4b83d3b449",
       "src": "https://github.com/zk-org/zk-nvim"
     }
   }
