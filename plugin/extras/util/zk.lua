@@ -7,6 +7,9 @@
 --   wt  browse tags      v_wn new note from selected title
 --   v_wN new note from selected content           v_wm notes matching selection
 --
+-- :ZkCheckIds lists notes whose id differs from the filename, :ZkCheckIds! fixes
+-- them. Saving a note fixes its id automatically.
+--
 -- Inside a note (buffer-local)
 --   <CR>   follow link (URLs open in the browser)   <BS>  go back
 --   <Tab> / <S-Tab>  next / previous link
@@ -71,6 +74,29 @@ vim.api.nvim_create_user_command('ZkCapture', function(cmd)
     vim.ui.input({ prompt = 'Capture: ' }, notes.capture)
   end
 end, { nargs = '*', desc = "Append a bullet to today's diary section" })
+
+-- Keep the frontmatter `id` equal to the filename (rules in lua/notes.lua)
+vim.api.nvim_create_user_command('ZkCheckIds', function(cmd)
+  local report = notes.check_ids(cmd.bang)
+  if #report == 0 then
+    vim.notify('All note ids match their filename')
+    return
+  end
+  local title = cmd.bang and 'Fixed note ids:' or 'Mismatched note ids (:ZkCheckIds! fixes them):'
+  vim.print(title .. '\n' .. table.concat(report, '\n'))
+end, { bang = true, desc = 'List notes whose id differs from the filename (! fixes them)' })
+
+vim.api.nvim_create_autocmd('BufWritePre', {
+  group = vim.api.nvim_create_augroup('zk_note_ids', { clear = true }),
+  pattern = '*.md',
+  desc = 'Make the note id match its filename',
+  callback = function(event)
+    -- `:w other.md` writes a copy: leave this buffer's own id alone
+    if vim.fs.normalize(vim.fn.fnamemodify(event.match, ':p')) == vim.fs.normalize(vim.api.nvim_buf_get_name(event.buf)) then
+      notes.sync_buffer_id(event.buf)
+    end
+  end,
+})
 
 -- GLOBAL MAPPINGS -----------------------------------------------------------
 

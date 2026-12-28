@@ -24,6 +24,118 @@ function M.is_note(buf)
   return vim.endswith(name, '.md') and M.contains(name)
 end
 
+-- IDS ------------------------------------------------------------------------
+-- The filename is the source of truth (links point at it), and the frontmatter
+-- `id` follows it:
+--   202605011939.md  ->  id: 202605011939
+--   2026-05-18.md    ->  id: 202605180000   (diary)
+-- Other names (index, clippings, archive) carry no id and are left alone.
+
+---@param path string
+---@return string?
+function M.expected_id(path)
+  local stem = vim.fs.basename(path):match('^(.*)%.md$')
+  if not stem then
+    return nil
+  end
+  if stem:match('^%d+$') and #stem == 12 then
+    return stem
+  end
+  local y, m, d = stem:match('^(%d%d%d%d)%-(%d%d)%-(%d%d)$')
+  return y and (y .. m .. d .. '0000') or nil
+end
+
+-- Finds the edit that makes the frontmatter id match the filename. Returns nil
+-- when nothing has to change (also for notes without frontmatter).
+---@param lines string[]
+---@param path string
+---@return { row: integer, insert: boolean, text: string, old: string? }?
+local function id_edit(lines, path)
+  local id = M.expected_id(path)
+  if not id or not (lines[1] or ''):match('^%-%-%-%s*$') then
+    return nil
+  end
+
+  local cr = lines[1]:match('\r$') or ''
+  local edit = { row = 2, insert = true, text = 'id: ' .. id .. cr }
+  for row = 2, #lines do
+    if lines[row]:match('^%-%-%-%s*$') then
+      return edit
+    end
+    local old = lines[row]:match('^id:%s*(.-)%s*$')
+    if old and edit.insert then
+      if old:gsub('^(["\'])(.*)%1$', '%2') == id then
+        return nil
+      end
+      edit = { row = row, insert = false, text = edit.text, old = old }
+    end
+  end
+  return nil -- unterminated frontmatter
+end
+
+---@param lines string[] modified in place
+local function apply_id_edit(lines, edit)
+  if edit.insert then
+    table.insert(lines, edit.row, edit.text)
+  else
+    lines[edit.row] = edit.text
+  end
+end
+
+-- Syncs the id in a buffer, without writing it.
+---@param buf integer
+---@return boolean changed
+function M.sync_buffer_id(buf)
+  if not M.is_note(buf) or not vim.bo[buf].modifiable then
+    return false
+  end
+  local edit = id_edit(vim.api.nvim_buf_get_lines(buf, 0, -1, false), vim.api.nvim_buf_get_name(buf))
+  if not edit then
+    return false
+  end
+  local first = edit.row - 1
+  vim.api.nvim_buf_set_lines(buf, first, edit.insert and first or first + 1, false, { edit.text })
+  return true
+end
+
+-- Finds notes whose id differs from their filename and, with `fix`, corrects
+-- them. Notes with unsaved changes are corrected in the buffer but not written.
+---@param fix boolean
+---@return string[] report one line per mismatch
+function M.check_ids(fix)
+  local files = vim.fs.find(function(name, dir)
+    return vim.endswith(name, '.md') and not (dir:sub(#M.dir + 1) .. '/'):find('/.', 1, true)
+  end, { path = M.dir, type = 'file', limit = math.huge })
+  table.sort(files)
+
+  local report = {}
+  for _, path in ipairs(files) do
+    local lines = vim.fn.readfile(path, 'b') -- 'b' keeps line endings as they are
+    local edit = id_edit(lines, path)
+    if edit then
+      local note = ''
+      if fix then
+        local buf = vim.fn.bufnr('^' .. vim.fn.fnameescape(path) .. '$')
+        if buf ~= -1 and vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].modified then
+          M.sync_buffer_id(buf)
+          note = ' (open with unsaved changes: save it to finish)'
+        else
+          apply_id_edit(lines, edit)
+          vim.fn.writefile(lines, path, 'b')
+        end
+      end
+      report[#report + 1] = string.format('%s: %s -> %s%s', path:sub(#M.dir + 2),
+        edit.old or '(no id)', M.expected_id(path), note)
+    end
+  end
+
+  if fix and #report > 0 then
+    vim.cmd('checktime') -- reload open notes that changed on disk
+    vim.system({ 'zk', 'index', '--notebook-dir', M.dir, '--quiet' })
+  end
+  return report
+end
+
 -- DIARY ----------------------------------------------------------------------
 -- One file per week, named after its Monday: diary/YYYY-MM-DD.md, with a
 -- `## YYYY-MM-DD` section per day.
@@ -56,6 +168,11 @@ local function create_diary(path, monday)
   local lines
   if res.code == 0 and res.stdout and res.stdout ~= '' then
     lines = vim.split(vim.trim(res.stdout), '\n')
+    -- the template stamps today's date; the id has to match the Monday filename
+    local edit = id_edit(lines, path)
+    if edit then
+      apply_id_edit(lines, edit)
+    end
   else
     vim.notify('zk could not render the diary template, using a bare note', vim.log.levels.WARN)
     lines = { '# ' .. monday, '', today_heading() }
