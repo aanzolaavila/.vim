@@ -29,7 +29,8 @@ end
 -- `id` follows it:
 --   202605011939.md  ->  id: 202605011939
 --   2026-05-18.md    ->  id: 202605180000   (diary)
--- Other names (index, clippings, archive) carry no id and are left alone.
+-- Other names (index, clippings, archive) carry no id and are left alone, except
+-- old random names like 27ov.md: see lua/notes/rename.lua.
 
 ---@param path string
 ---@return string?
@@ -98,18 +99,23 @@ function M.sync_buffer_id(buf)
   return true
 end
 
+-- Every markdown file in the notebook, skipping hidden folders (.zk, .obsidian)
+---@return string[]
+function M.files()
+  local files = vim.fs.find(function(name, dir)
+    return vim.endswith(name, '.md') and not (dir:sub(#M.dir + 1) .. '/'):find('/.', 1, true)
+  end, { path = M.dir, type = 'file', limit = math.huge })
+  table.sort(files)
+  return files
+end
+
 -- Finds notes whose id differs from their filename and, with `fix`, corrects
 -- them. Notes with unsaved changes are corrected in the buffer but not written.
 ---@param fix boolean
 ---@return string[] report one line per mismatch
 function M.check_ids(fix)
-  local files = vim.fs.find(function(name, dir)
-    return vim.endswith(name, '.md') and not (dir:sub(#M.dir + 1) .. '/'):find('/.', 1, true)
-  end, { path = M.dir, type = 'file', limit = math.huge })
-  table.sort(files)
-
   local report = {}
-  for _, path in ipairs(files) do
+  for _, path in ipairs(M.files()) do
     local lines = vim.fn.readfile(path, 'b') -- 'b' keeps line endings as they are
     local edit = id_edit(lines, path)
     if edit then

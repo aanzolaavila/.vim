@@ -8,7 +8,8 @@
 --   v_wN new note from selected content           v_wm notes matching selection
 --
 -- :ZkCheckIds lists notes whose id differs from the filename, :ZkCheckIds! fixes
--- them. Saving a note fixes its id automatically.
+-- them (and offers to rename random names like 27ov.md to their id). Saving a
+-- note fixes its id automatically.
 --
 -- Inside a note (buffer-local)
 --   <CR>   follow link (URLs open in the browser)   <BS>  go back
@@ -76,14 +77,60 @@ vim.api.nvim_create_user_command('ZkCapture', function(cmd)
 end, { nargs = '*', desc = "Append a bullet to today's diary section" })
 
 -- Keep the frontmatter `id` equal to the filename (rules in lua/notes.lua)
+
+-- Asks which random-named notes (27ov.md) to rename, then renames them
+local function rename_notes(renames)
+  local rename = require('notes.rename')
+  local list = table.concat(vim.tbl_map(rename.describe, renames), '\n')
+  local answer = vim.fn.confirm('Rename notes to their id and update links?\n' .. list, '&All\n&One by one\n&Cancel', 3)
+  if answer == 2 then
+    renames = vim.tbl_filter(function(r)
+      return vim.fn.confirm('Rename ' .. rename.describe(r) .. '?', '&Yes\n&No', 2) == 1
+    end, renames)
+  end
+  if (answer ~= 1 and answer ~= 2) or #renames == 0 then
+    return
+  end
+
+  local result, err = rename.apply(renames)
+  if not result then
+    vim.notify('Nothing renamed: ' .. err, vim.log.levels.ERROR)
+    return
+  end
+  vim.print(string.format('Renamed %d notes, updated %d links. Originals: %s', #renames, result.links, result.backup))
+end
+
 vim.api.nvim_create_user_command('ZkCheckIds', function(cmd)
+  local rename = require('notes.rename')
   local report = notes.check_ids(cmd.bang)
-  if #report == 0 then
+  local renames, blocked = {}, {}
+  for _, r in ipairs(rename.plan()) do
+    table.insert(r.to and renames or blocked, r)
+  end
+
+  if #report + #renames + #blocked == 0 then
     vim.notify('All note ids match their filename')
     return
   end
-  local title = cmd.bang and 'Fixed note ids:' or 'Mismatched note ids (:ZkCheckIds! fixes them):'
-  vim.print(title .. '\n' .. table.concat(report, '\n'))
+
+  local out = {}
+  local function section(title, items)
+    if #items > 0 then
+      out[#out + 1] = title .. '\n' .. table.concat(items, '\n')
+    end
+  end
+  section(cmd.bang and 'Fixed note ids:' or 'Mismatched note ids (:ZkCheckIds! fixes them):', report)
+  if not cmd.bang then
+    section('Random filenames (:ZkCheckIds! renames them):', vim.tbl_map(rename.describe, renames))
+  end
+  section('Fix by hand:', vim.tbl_map(rename.describe, blocked))
+  if #out > 0 then
+    vim.print(table.concat(out, '\n'))
+  end
+
+  if cmd.bang and #renames > 0 then
+    rename_notes(renames)
+  end
 end, { bang = true, desc = 'List notes whose id differs from the filename (! fixes them)' })
 
 vim.api.nvim_create_autocmd('BufWritePre', {
