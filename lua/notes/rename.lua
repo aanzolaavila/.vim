@@ -1,7 +1,8 @@
--- Renames notes that still have zk's old random filename (`27ov.md`) to the
--- timestamp in their frontmatter id, and rewrites the links pointing at them:
---   27ov.md, id: 202610080205        ->  202610080205.md
---   diary/x1y2.md, id: 202610050000  ->  diary/2026-10-05.md
+-- Renames notes that still have an old style filename to their frontmatter id,
+-- and rewrites the links pointing at them:
+--   27ov.md, id: 202610080205   ->  202610080205.md
+--   diary/2026-10-05.md         ->  diary/202610050000.md
+-- Date-named diaries without an id get one, taken from their date.
 local notes = require('notes')
 
 local M = {}
@@ -15,7 +16,7 @@ local function relative(path)
 end
 
 ---@param lines string[]
----@return string? id, integer? row
+---@return string? id, integer? row line of the id, or of the closing `---` when there is no id
 local function frontmatter_id(lines)
   if not (lines[1] or ''):match('^%-%-%-%s*$') then
     return nil
@@ -23,11 +24,28 @@ local function frontmatter_id(lines)
   local id, row
   for i = 2, #lines do
     if lines[i]:match('^%-%-%-%s*$') then
-      return id, row
+      return id, row or i
     end
     local value = lines[i]:match('^id:%s*(.-)%s*$')
     if value and not id then
       id, row = value:gsub('^(["\'])(.*)%1$', '%2'), i
+    end
+  end
+end
+
+-- Sets the frontmatter id, adding the frontmatter when there is none.
+---@param lines string[] modified in place
+---@param id string
+local function set_id(lines, id)
+  local cr = (lines[1] or ''):match('\r$') or ''
+  local old_id, row = frontmatter_id(lines)
+  if old_id then
+    lines[row] = 'id: ' .. id .. cr
+  elseif row then
+    table.insert(lines, 2, 'id: ' .. id .. cr)
+  else
+    for i, line in ipairs({ '---', 'id: ' .. id, '---', '' }) do
+      table.insert(lines, i, line .. cr)
     end
   end
 end
@@ -41,11 +59,11 @@ end
 ---@field from string
 ---@field to? string nil when it cannot be renamed automatically
 ---@field id string
----@field old_id string
----@field row integer line of the id
+---@field old_id? string nil when the note has no id
+---@field note? string
 ---@field reason? string
 
--- Lists the notes with a random filename that differs from their id.
+-- Lists the notes whose old style filename differs from their id.
 ---@return NoteRename[]
 function M.plan()
   local files, taken, renames = notes.files(), {}, {}
@@ -53,25 +71,52 @@ function M.plan()
     taken[stem_of(path)] = true
   end
 
+  local function in_diary(path)
+    return vim.startswith(path, notes.diary_dir .. '/')
+  end
+
+  -- date-named diaries go first: they own the id of their day
+  for _, path in ipairs(files) do
+    local y, m, d = stem_of(path):match('^(%d%d%d%d)%-(%d%d)%-(%d%d)$')
+    if y and in_diary(path) then
+      local old_id = frontmatter_id(vim.fn.readfile(path, 'b'))
+      local r = { from = path, id = y .. m .. d .. '0000', old_id = old_id }
+      if taken[r.id] then
+        r.reason = r.id .. '.md already exists'
+      else
+        taken[r.id] = true
+        r.to = string.format('%s/%s.md', vim.fs.dirname(path), r.id)
+        if not old_id then
+          r.note = 'adds the id'
+        elseif old_id ~= r.id then
+          r.note = 'id was ' .. old_id
+        end
+      end
+      renames[#renames + 1] = r
+    end
+  end
+
   for _, path in ipairs(files) do
     local stem = stem_of(path)
     if stem:match('^[%l%d][%l%d][%l%d][%l%d]$') then
-      local old_id, row = frontmatter_id(vim.fn.readfile(path, 'b'))
+      local old_id = frontmatter_id(vim.fn.readfile(path, 'b'))
       if old_id and old_id ~= '' and old_id ~= stem then
-        local r = { from = path, id = old_id, old_id = old_id, row = row }
+        local r = { from = path, id = old_id, old_id = old_id }
         local name
         if not old_id:match('^%d%d%d%d[01]%d[0-3]%d[0-2]%d[0-5]%d$') then
           r.reason = 'its id is not a timestamp'
-        elseif vim.startswith(path, notes.diary_dir .. '/') and old_id:match('0000$') then
-          name = old_id:gsub('^(%d%d%d%d)(%d%d)(%d%d)0000$', '%1-%2-%3')
-          if taken[name] then
-            name, r.reason = nil, name .. '.md already exists'
+        elseif in_diary(path) and old_id:match('0000$') then
+          if taken[old_id] then
+            r.reason = 'there is already a diary note for that day'
+          else
+            name = old_id
           end
         else
           -- two notes created in the same minute share an id: use the next free one
           while taken[r.id] do
             r.id = next_minute(r.id)
           end
+          r.note = r.id ~= old_id and string.format('id %s is taken', old_id) or nil
           name = r.id
         end
         if name then
@@ -89,9 +134,9 @@ end
 ---@return string
 function M.describe(r)
   if not r.to then
-    return string.format('%s: id %s, not renamed: %s', relative(r.from), r.old_id, r.reason)
+    return string.format('%s: id %s, not renamed: %s', relative(r.from), r.old_id or 'missing', r.reason)
   end
-  local extra = r.id ~= r.old_id and string.format(' (id %s is taken)', r.old_id) or ''
+  local extra = r.note and string.format(' (%s)', r.note) or ''
   return string.format('%s -> %s%s', relative(r.from), relative(r.to), extra)
 end
 
@@ -105,7 +150,7 @@ local function target_rewriter(source, by_path, by_stem, exists)
       return nil -- URL
     end
     local open, dir, name = path:match('^(<?)(.-)([^/<]*)$')
-    local stem, ext = name:match('^([%l%d]+)(%.md)$')
+    local stem, ext = name:match('^(.+)(%.md)$')
     stem, ext = stem or name, ext or ''
     if not by_stem[stem] then
       return nil
@@ -185,7 +230,7 @@ function M.apply(renames)
     end
     local r = by_path[path]
     if r and r.id ~= r.old_id then
-      lines[r.row] = 'id: ' .. r.id .. (lines[r.row]:match('\r$') or '')
+      set_id(lines, r.id)
     end
     if dirty then
       changed[path] = lines
@@ -207,7 +252,13 @@ function M.apply(renames)
   end
 
   for path, lines in pairs(changed) do
+    local stat = assert(vim.uv.fs_stat(path))
     assert(vim.fn.writefile(lines, path, 'b') == 0, 'cannot write ' .. path)
+    if by_path[path] then
+      -- a rename is not an edit: keep old notes out of the recent ones
+      local mtime = stat.mtime.sec + stat.mtime.nsec / 1e9
+      vim.uv.fs_utime(path, mtime, mtime)
+    end
   end
   for _, r in ipairs(renames) do
     assert(vim.uv.fs_rename(r.from, r.to))

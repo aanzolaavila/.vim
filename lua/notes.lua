@@ -27,23 +27,17 @@ end
 -- IDS ------------------------------------------------------------------------
 -- The filename is the source of truth (links point at it), and the frontmatter
 -- `id` follows it:
---   202605011939.md  ->  id: 202605011939
---   2026-05-18.md    ->  id: 202605180000   (diary)
+--   202605011939.md        ->  id: 202605011939
+--   diary/202605180000.md  ->  id: 202605180000
 -- Other names (index, clippings, archive) carry no id and are left alone, except
--- old random names like 27ov.md: see lua/notes/rename.lua.
+-- old random names (27ov.md) and date-named diaries (2026-05-18.md), which get
+-- renamed to their id: see lua/notes/rename.lua.
 
 ---@param path string
 ---@return string?
 function M.expected_id(path)
   local stem = vim.fs.basename(path):match('^(.*)%.md$')
-  if not stem then
-    return nil
-  end
-  if stem:match('^%d+$') and #stem == 12 then
-    return stem
-  end
-  local y, m, d = stem:match('^(%d%d%d%d)%-(%d%d)%-(%d%d)$')
-  return y and (y .. m .. d .. '0000') or nil
+  return stem and #stem == 12 and stem:match('^%d+$') or nil
 end
 
 -- Finds the edit that makes the frontmatter id match the filename. Returns nil
@@ -143,7 +137,7 @@ function M.check_ids(fix)
 end
 
 -- DIARY ----------------------------------------------------------------------
--- One file per week, named after its Monday: diary/YYYY-MM-DD.md, with a
+-- One file per week, named after its Monday: diary/YYYYMMDD0000.md, with a
 -- `## YYYY-MM-DD` section per day.
 
 local function week_start(t)
@@ -155,7 +149,13 @@ end
 ---@return string path, string monday
 function M.diary_path()
   local monday = os.date('%Y-%m-%d', week_start(os.time())) --[[@as string]]
-  return string.format('%s/%s.md', M.diary_dir, monday), monday
+  local path = string.format('%s/%s0000.md', M.diary_dir, (monday:gsub('-', '')))
+  -- keep using this week's note if it still has the old date name
+  local old = string.format('%s/%s.md', M.diary_dir, monday)
+  if not vim.uv.fs_stat(path) and vim.uv.fs_stat(old) then
+    path = old
+  end
+  return path, monday
 end
 
 ---@return string

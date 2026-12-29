@@ -8,7 +8,7 @@
 --   v_wN new note from selected content           v_wm notes matching selection
 --
 -- :ZkCheckIds lists notes whose id differs from the filename, :ZkCheckIds! fixes
--- them (and offers to rename random names like 27ov.md to their id). Saving a
+-- them (and offers to rename old style names like 27ov.md to their id). Saving a
 -- note fixes its id automatically.
 --
 -- Inside a note (buffer-local)
@@ -78,7 +78,7 @@ end, { nargs = '*', desc = "Append a bullet to today's diary section" })
 
 -- Keep the frontmatter `id` equal to the filename (rules in lua/notes.lua)
 
--- Asks which random-named notes (27ov.md) to rename, then renames them
+-- Asks which old style names (27ov.md, diary/2026-10-05.md) to rename, then renames them
 local function rename_notes(renames)
   local rename = require('notes.rename')
   local list = table.concat(vim.tbl_map(rename.describe, renames), '\n')
@@ -121,7 +121,7 @@ vim.api.nvim_create_user_command('ZkCheckIds', function(cmd)
   end
   section(cmd.bang and 'Fixed note ids:' or 'Mismatched note ids (:ZkCheckIds! fixes them):', report)
   if not cmd.bang then
-    section('Random filenames (:ZkCheckIds! renames them):', vim.tbl_map(rename.describe, renames))
+    section('Filenames that differ from the id (:ZkCheckIds! renames them):', vim.tbl_map(rename.describe, renames))
   end
   section('Fix by hand:', vim.tbl_map(rename.describe, blocked))
   if #out > 0 then
