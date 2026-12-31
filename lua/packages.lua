@@ -127,3 +127,7 @@ end
 vim.api.nvim_create_autocmd('VimEnter', {
 	callback = pack_clean
 })
+
+vim.api.nvim_create_user_command('PackUpdateFromLock', function()
+	vim.pack.update(nil, { target = 'lockfile' })
+end, { desc = "Sync plugins to lockfile revisions" })
